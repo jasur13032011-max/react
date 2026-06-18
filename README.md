@@ -1,362 +1,343 @@
 # react
-Mana, siz aytgan barcha shartlar (kamida 10 ta mahsulot, filtrlar, switch pattern, early return va chiroyli dizayn) asosida tayyorlangan to'liq React ilovasi (ProductApp.js).
+Mana, siz aytgan barcha talablarga javob beradigan, bitta universal o'zgartirish funksiyasi (name atributi orqali) va real-time validatsiyaga ega bo'lgan to'liq Forma komponenti (FormApp.js).
 
-ProductApp.js kodi
+FormApp.js kodi
 JavaScript
-import React, { useState, useEffect } from 'react';
-import './ProductApp.css';
+import React, { useState } from 'react';
+import './FormApp.css';
 
-// 1. Boshlang'ich mahsulotlar ro'yxati (Kamida 10 ta)
-const INITIAL_PRODUCTS = [
-  { id: 'p1', name: 'iPhone 15 Pro', price: 1200, category: 'Elektronika', available: true },
-  { id: 'p2', name: 'MacBook Air M3', price: 1500, category: 'Elektronika', available: true },
-  { id: 'p3', name: 'Nike Air Max', price: 150, category: 'Kiyim', available: true },
-  { id: 'p4', name: 'Zara kurtka', price: 80, category: 'Kiyim', available: false }, // mavjud emas
-  { id: 'p5', name: 'Shovqin so'ndiruvchi quloqchin', price: 300, category: 'Elektronika', available: true },
-  { id: 'p6', name: 'Smart divan', price: 900, category: 'Mebel', available: true },
-  { id: 'p7', name: 'Oshxona stoli', price: 250, category: 'Mebel', available: false }, // mavjud emas
-  { id: 'p8', name: 'Harry Potter (To'plam)', price: 45, category: 'Kitoblar', available: true },
-  { id: 'p9', name: 'Javascript qo'llanma', price: 25, category: 'Kitoblar', available: true },
-  { id: 'p10', name: 'Ergonomik kreslo', price: 350, category: 'Mebel', available: true },
-];
-
-export default function ProductApp() {
-  // State'lar
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Filtrlar uchun state'lar
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [maxPrice, setMaxPrice] = useState(2000);
-  
-  // UI ko'rinish formati: 'grid' yoki 'list' (Switch pattern uchun)
-  const [viewMode, setViewMode] = useState('grid'); 
-
-  // Ma'lumotlarni simulyatsiya qilish (Loading va Error holatlarini ko'rsatish uchun)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      try {
-        // Agar xatolikni sinab ko'rmoqchi bo'lsangiz, quyidagi qatorni oching:
-        // throw new Error("Ma'lumotlarni yuklashda xatolik yuz berdi!");
-        setProducts(INITIAL_PRODUCTS);
-        setLoading(false);
-      } catch (err) {
-        setError(err.message);
-        setLoading(false);
-      }
-    }, 1000); // 1 soniya kutish
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  // --- Early Return Pattern (Loading, Error va Data uchun) ---
-  if (loading) {
-    return <div className="status-container loading">⏳ Ma'lumotlar yuklanmoqda...</div>;
-  }
-
-  if (error) {
-    return <div className="status-container error">❌ Xatolik: {error}</div>;
-  }
-
-  // Filtrlash jarayoni
-  const filteredProducts = products.filter(product => {
-    const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
-    const matchesPrice = product.price <= maxPrice;
-    return matchesCategory && matchesPrice;
+export default function FormApp() {
+  // 1. Barcha maydonlar uchun yagona state (Yaxshi amaliyot)
+  const [formData, setFormData] = useState({
+    ism: '',
+    email: '',
+    parol: '',
+    parol2: '',
+    yosh: '',
+    jins: 'erkak',
+    obuna: false,
+    izoh: ''
   });
 
-  // Kategoriyalar ro'yxatini dinamik olish
-  const categories = ['All', ...new Set(products.map(p => p.category))];
+  // UI holatlarini boshqarish uchun statelar
+  const [submitted, setSubmitted] = useState(false); // Submit tugmasi bosilganini bilish uchun
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+
+  // 2. Bitta universal o'zgartirish funksiyasi (`name` atributi yordamida)
+  const ozgartir = (e) => {
+    const { name, value, type, checked } = e.target;
+    
+    setFormData((prevData) => ({
+      ...prevData,
+      // Agar element checkbox bo'lsa checked, aks holda value qiymatini oladi
+      [name]: type === 'checkbox' ? checked : value
+    }));
+  };
+
+  // 3. Real-time validatsiya (Derived State — har renderda qayta hisoblanadi)
+  const xatoliklar = {};
+  
+  if (!formData.ism.trim()) xatoliklar.ism = "Ism kiritilishi shart";
+  
+  if (!formData.email.includes('@')) {
+    xatoliklar.email = "To'g'ri email kiriting (tarkibida '@' bo'lsin)";
+  }
+  
+  if (formData.parol.length < 6) {
+    xatoliklar.parol = "Parol kamida 6 ta belgidan iborat bo'lishi kerak";
+  }
+  
+  if (formData.parol !== formData.parol2) {
+    xatoliklar.parol2 = "Parollar bir-biriga mos kelmadi";
+  }
+  
+  if (!formData.yosh || Number(formData.yosh) <= 0) {
+    xatoliklar.yosh = "To'g'ri yosh kiriting";
+  }
+
+  // Forma haqiqatdan ham to'g'rimi? (Hamma xatolar yo'qligini tekshirish)
+  const isFormValid = Object.keys(xatoliklar).length === 0;
+
+  // 4. Async submit imitatsiyasi (`setTimeout` yordamida)
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setSubmitted(true); // Submit bosilganini belgilaymiz (shundan keyin xatolar ko'rinadi)
+
+    if (!isFormValid) return; // Agar xatolik bo'lsa yubormaydi
+
+    setLoading(true);
+    setSuccess(false);
+
+    setTimeout(() => {
+      setLoading(false);
+      setSuccess(true);
+      // Formani tozalash
+      setFormData({
+        ism: '', email: '', parol: '', parol2: '', yosh: '', jins: 'erkak', obuna: false, izoh: ''
+      });
+      setSubmitted(false); // Xatolik xabarlarini ham yashiramiz
+    }, 2000); // 2 soniya kuttirish
+  };
 
   return (
-    <div className="catalog-container">
-      <h1>Mahsulotlar Katalogi</h1>
+    <div className="form-container">
+      <h2>Ro'yxatdan o'tish formasi</h2>
 
-      {/* Filtrlar paneli */}
-      <div className="filters-section">
-        {/* Kategoriya Dropdown filtri */}
-        <div className="filter-group">
-          <label htmlFor="category-select">Kategoriya:</label>
-          <select 
-            id="category-select"
-            value={selectedCategory} 
-            onChange={(e) => setSelectedCategory(e.target.value)}
-          >
-            {categories.map(cat => (
-              <key id={cat} value={cat}>{cat}</key> /* Kalit so'z sifatida kategoriya nomi */
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
+      {/* Muvaffaqiyat xabari */}
+      {success && <div className="success-alert">🎉 Forma muvaffaqiyatli yuborildi!</div>}
+
+      <form onSubmit={handleSubmit} noValidate>
+        
+        {/* Text Input (Ism) */}
+        <div className="form-group">
+          <label>Ism:</label>
+          <input 
+            type="text" 
+            name="ism" 
+            value={formData.ism} 
+            onChange={ozgartir} 
+          />
+          {submitted && xatoliklar.ism && <span className="error-text">{xatoliklar.ism}</span>}
+        </div>
+
+        {/* Email Input */}
+        <div className="form-group">
+          <label>Email:</label>
+          <input 
+            type="email" 
+            name="email" 
+            value={formData.email} 
+            onChange={ozgartir} 
+          />
+          {submitted && xatoliklar.email && <span className="error-text">{xatoliklar.email}</span>}
+        </div>
+
+        {/* Password Input (Parol) */}
+        <div className="form-group">
+          <label>Parol:</label>
+          <input 
+            type="password" 
+            name="parol" 
+            value={formData.parol} 
+            onChange={ozgartir} 
+          />
+          {submitted && xatoliklar.parol && <span className="error-text">{xatoliklar.parol}</span>}
+        </div>
+
+        {/* Password Input 2 (Parolni takrorlash) */}
+        <div className="form-group">
+          <label>Parolni takrorlang:</label>
+          <input 
+            type="password" 
+            name="parol2" 
+            value={formData.parol2} 
+            onChange={ozgartir} 
+          />
+          {submitted && xatoliklar.parol2 && <span className="error-text">{xatoliklar.parol2}</span>}
+        </div>
+
+        {/* Number Input (Yosh) */}
+        <div className="form-group">
+          <label>Yosh:</label>
+          <input 
+            type="number" 
+            name="yosh" 
+            value={formData.yosh} 
+            onChange={ozgartir} 
+          />
+          {submitted && xatoliklar.yosh && <span className="error-text">{xatoliklar.yosh}</span>}
+        </div>
+
+        {/* Select (Jins) */}
+        <div className="form-group">
+          <label>Jins:</label>
+          <select name="jins" value={formData.jins} onChange={ozgartir}>
+            <option value="erkak">Erkak</option>
+            <option value="ayol">Ayol</option>
           </select>
         </div>
 
-        {/* Narx oraliq Slider filtri */}
-        <div className="filter-group">
-          <label>Maksimal narx: <strong>${maxPrice}</strong></label>
-          <input 
-            type="range" 
-            min="0" 
-            max="2000" 
-            step="50"
-            value={maxPrice} 
-            onChange={(e) => setMaxPrice(Number(e.target.value))}
+        {/* Radio Buttons (Kanal yoki guruh - qo'shimcha tur sifatida) */}
+        <div className="form-group-row">
+          <label>Radio tanlov: </label>
+          <label>
+            <input 
+              type="radio" 
+              name="jins" 
+              value="erkak" 
+              checked={formData.jins === 'erkak'} 
+              onChange={ozgartir} 
+            /> Erkak
+          </label>
+          <label>
+            <input 
+              type="radio" 
+              name="jins" 
+              value="ayol" 
+              checked={formData.jins === 'ayol'} 
+              onChange={ozgartir} 
+            /> Ayol
+          </label>
+        </div>
+
+        {/* Textarea (Izoh) */}
+        <div className="form-group">
+          <label>O'zingiz haqingizda qo'shimcha izoh:</label>
+          <textarea 
+            name="izoh" 
+            value={formData.izoh} 
+            onChange={ozgartir} 
+            rows="3"
           />
         </div>
 
-        {/* UI rejimini almashtirish (Switch uchun) */}
-        <div className="filter-group view-toggle">
-          <label>Ko'rinish:</label>
-          <button 
-            className={viewMode === 'grid' ? 'active' : ''} 
-            onClick={() => setViewMode('grid')}
-          >
-            Grid
-          </button>
-          <button 
-            className={viewMode === 'list' ? 'active' : ''} 
-            onClick={() => setViewMode('list')}
-          >
-            List
-          </button>
+        {/* Checkbox (Obuna) */}
+        <div className="form-group-checkbox">
+          <input 
+            type="checkbox" 
+            id="obuna" 
+            name="obuna" 
+            checked={formData.obuna} 
+            onChange={ozgartir} 
+          />
+          <label htmlFor="obuna">Yangiliklarga obuna bo'lish</label>
         </div>
-      </div>
 
-      <hr />
+        {/* Submit tugmasi (Form invalid bo'lsa yoki loading vaqtida disabled bo'ladi) */}
+        <button 
+          type="submit" 
+          className="submit-btn" 
+          disabled={!isFormValid || loading}
+        >
+          {loading ? 'Yuklanmoqda...' : 'Yuborish'}
+        </button>
 
-      {/* --- Conditional Rendering: Bo'sh holat tekshiruvi --- */}
-      {filteredProducts.length === 0 ? (
-        <div className="empty-state">🔍 Topilmadi</div>
-      ) : (
-        /* --- Switch Pattern orqali UI variantini tanlash --- */
-        (() => {
-          switch (viewMode) {
-            case 'list':
-              return (
-                <div className="products-list-view">
-                  {filteredProducts.map(product => (
-                    <div 
-                      key={product.id} // Har doim unikal ID, index emas!
-                      className={`product-list-item ${!product.available ? 'not-available' : ''}`}
-                    >
-                      <span className="p-name">{product.name}</span>
-                      <span className="p-cat">{product.category}</span>
-                      <span className="p-price">${product.price}</span>
-                      {!product.available && <span className="badge">Mavjud emas</span>}
-                    </div>
-                  ))}
-                </div>
-              );
-            case 'grid':
-            default:
-              return (
-                <div className="products-grid-view">
-                  {filteredProducts.map(product => (
-                    <div 
-                      key={product.id} // Har doim unikal ID, index emas!
-                      className={`product-card ${!product.available ? 'not-available' : ''}`}
-                    >
-                      <h3>{product.name}</h3>
-                      <p className="category">{product.category}</p>
-                      <p className="price">${product.price}</p>
-                      {!product.available && <div className="status-tag">🚫 Mavjud emas</div>}
-                    </div>
-                  ))}
-                </div>
-              );
-          }
-        })()
-      )}
+      </form>
     </div>
   );
 }
-ProductApp.css kodi
-Ushbu CSS fayli orqali mahsulotlar mavjud bo'lmaganda xiralashish (opacity: 0.4), chiroyli grid/list stillari va switch interfeysi ta'minlanadi.
-
+FormApp.css kodi
 CSS
 body {
-  background-color: #f4f6f9;
-  font-family: 'Inter', sans-serif;
-  margin: 0;
+  background-color: #f1f5f9;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   padding: 20px;
 }
 
-.catalog-container {
-  max-width: 900px;
-  margin: 0 auto;
-  background: #ffffff;
-  padding: 25px;
-  border-radius: 12px;
-  box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+.form-container {
+  max-width: 500px;
+  margin: 30px auto;
+  background: white;
+  padding: 30px;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
-h1 {
+h2 {
   text-align: center;
+  margin-bottom: 25px;
   color: #1e293b;
-  margin-bottom: 30px;
 }
 
-/* Filtrlar Paneli */
-.filters-section {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  justify-content: space-between;
-  align-items: center;
-  background: #f8fafc;
-  padding: 15px;
-  border-radius: 8px;
-}
-
-.filter-group {
+.form-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-width: 180px;
+  gap: 6px;
+  margin-bottom: 16px;
 }
 
-.filter-group label {
-  font-size: 0.85rem;
-  color: #64748b;
+.form-group label {
+  font-size: 0.9rem;
   font-weight: 600;
+  color: #475569;
 }
 
-.filter-group select, 
-.filter-group input[type="range"] {
-  padding: 8px;
-  border-radius: 6px;
+.form-group input, 
+.form-group select, 
+.form-group textarea {
+  padding: 10px;
   border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border 0.2s;
+}
+
+.form-group input:focus, 
+.form-group select:focus, 
+.form-group textarea:focus {
+  border-color: #3b82f6;
+}
+
+.form-group-row {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  margin-bottom: 16px;
   font-size: 0.95rem;
 }
 
-/* View Toggle tugmalari */
-.view-toggle {
-  flex-direction: row !important;
+.form-group-checkbox {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 15px;
-}
-
-.view-toggle button {
-  padding: 6px 12px;
-  border: 1px solid #cbd5e1;
-  background: white;
+  gap: 8px;
+  margin-bottom: 20px;
   cursor: pointer;
-  border-radius: 4px;
 }
 
-.view-toggle button.active {
-  background: #0ea5e9;
-  color: white;
-  border-color: #0ea5e9;
+.form-group-checkbox label {
+  cursor: pointer;
+  font-size: 0.95rem;
 }
 
-/* Early Return yuklanish va xato stillari */
-.status-container {
-  text-align: center;
-  padding: 40px;
-  font-size: 1.2rem;
-  font-weight: bold;
-}
-.status-container.error { color: #ef4444; }
-.status-container.loading { color: #3b82f6; }
-
-/* Bo'sh holat */
-.empty-state {
-  text-align: center;
-  padding: 50px;
-  font-size: 1.3rem;
-  color: #94a3b8;
+/* Xatolik xabarlari */
+.error-text {
+  color: #ef4444;
+  font-size: 0.8rem;
   font-weight: 500;
 }
 
-/* --- Switch Pattern UI: Grid ko'rinishi --- */
-.products-grid-view {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 20px;
-  margin-top: 20px;
-}
-
-.product-card {
-  background: white;
-  border: 1px solid #e2e8f0;
-  padding: 20px;
-  border-radius: 8px;
-  position: relative;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.02);
-}
-
-.product-card h3 {
-  margin: 0 0 10px 0;
-  font-size: 1.1rem;
-  color: #1e293b;
-}
-
-.product-card .category {
-  color: #64748b;
-  font-size: 0.85rem;
-  margin-bottom: 15px;
-}
-
-.product-card .price {
-  font-size: 1.2rem;
-  font-weight: bold;
-  color: #0f172a;
-  margin: 0;
-}
-
-/* --- Switch Pattern UI: List ko'rinishi --- */
-.products-list-view {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.product-list-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 20px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+/* Muvaffaqiyat xabari */
+.success-alert {
+  background-color: #dcfce7;
+  color: #15803d;
+  padding: 12px;
   border-radius: 6px;
+  margin-bottom: 20px;
+  text-align: center;
+  font-weight: 600;
 }
 
-.p-name { font-weight: 600; width: 40%; }
-.p-cat { color: #64748b; width: 30%; }
-.p-price { font-weight: bold; color: #0ea5e9; width: 15%; text-align: right;}
-
-/* --- Shartli qoida: Mavjud bo'lmagan mahsulotlar (Opacity 0.4 va Maxsus belgi) --- */
-.not-available {
-  opacity: 0.4; /* Shart bajarildi */
-  filter: grayscale(40%);
-}
-
-.status-tag {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  background: #fee2e2;
-  color: #ef4444;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: bold;
-}
-
-.badge {
-  background: #ef4444;
+/* Submit Tugmasi */
+.submit-btn {
+  width: 100%;
+  padding: 12px;
+  background-color: #3b82f6;
   color: white;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 0.75rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s;
 }
-Amaldagi muhim texnikalar:
-Early Return: Komponent boshida loading va error holatlari tekshirilib, agar ular mavjud bo'lsa, asosiy JSX'ga o'tmasdan darhol javob qaytariladi (return).
 
-Switch Pattern: viewMode holatiga qarab (Grid yoki List) butun boshli UI ko'rinishi JavaScript switch operatori orqali dinamik render qilinadi.
+.submit-btn:hover:not(:disabled) {
+  background-color: #2563eb;
+}
 
-Mavjud emas (Opacity 0.4): Agarda mahsulotning available qiymati false bo'lsa, CSS orqali .not-available klassi yuklanadi va element xiralashadi hamda maxsus belgi (🚫) chiqadi.
+/* Tugma o'chiq holati (Forma xato bo'lsa yoki yuklanayotgan bo'lsa) */
+.submit-btn:disabled {
+  background-color: #94a3b8;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+Kod qanday ishlamoqda:
+Bitta universal ozgartir funksiyasi: Har bir inputda name atributi bor (masalan, name="email"). Funksiya e.target.name orqali aynan qaysi maydon o'zgarganini aniqlaydi va bitta state obyektini yangilaydi. type === 'checkbox' sharti esa checkbox elementining holatini to'g'ri boshqarishni ta'minlaydi.
 
-To'g'ri key ishlatilishi: Ro'yxat render bo'layotganda map((product) => ...) ichida har doim key={product.id} berilgan, bu React render tizimini optimal ishlatishga yordam beradi.
+Real-time validatsiya va Submit'dan keyingi xatolar: xatoliklar obyekti har bir klavisha bosilganda (onChange bo'lganda) qayta hisoblanadi. Ammo bu xatolar ekranda darhol chiqmaydi. Qachonki foydalanuvchi bir marta submit tugmasini bossa, submitted state true bo'ladi va shundan keyingina ekranda xatolar ko'rinishni boshlaydi.
+
+Disabled Button: !isFormValid sharti orqali agar xatoliklar obyektida biror xato bo'lsa, tugma avtomatik ravishda disabled (batafsil bosib bo'lmaydigan) holatga o'tadi.
+
+Async imitatsiya & Loading: Submit bosilganda setTimeout orqali 2 soniyali kutish hosil qilinadi, tugma ichidagi yozuv esa Loading state orqali "Yuklanmoqda..." ga o'zgaradi.
